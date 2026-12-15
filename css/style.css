@@ -29,7 +29,7 @@
   --text-md: 1.0625rem;
   --text-lg: 1.25rem;
   --text-xl: clamp(1.75rem, 1.4rem + 1.6vw, 2.5rem);
-  --text-hero: clamp(2.25rem, min(12vw, 17vh), 8rem);
+  --text-hero: clamp(1.75rem, min(9vw, 11vh), 5.25rem);
 
   /* 간격 */
   --space-xs: 0.5rem;
@@ -220,11 +220,19 @@ textarea {
 }
 
 .nav-logo {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
   margin-right: auto;         /* 로고는 왼쪽, 나머지는 오른쪽으로 밀어낸다 */
-  padding: var(--space-xs) 0;
-  font-size: var(--text-lg);
+  font-size: clamp(0.75rem, 4vw, 1.25rem);   /* 좁은 화면에서도 버튼과 한 줄에 들어가게 함 */
   font-weight: 700;
   text-decoration: none;
+  white-space: nowrap;
+}
+
+.nav-logo-image {
+  width: 1.75rem;
+  height: auto;
 }
 
 .nav-button {
@@ -318,6 +326,7 @@ textarea {
 }
 
 .hero-title {
+  max-width: 10em;            /* 글자 크기에 비례한 너비라 어느 화면에서나 같은 곳에서 줄이 바뀐다 */
   font-family: var(--font-code);
   font-size: var(--text-hero);
   line-height: 1.2;
@@ -338,13 +347,6 @@ textarea {
   50% {
     opacity: 0;
   }
-}
-
-.hero-text {
-  max-width: 44rem;
-  margin-top: var(--space-md);
-  font-size: var(--text-lg);
-  text-wrap: balance;
 }
 
 .hero-actions {
@@ -700,6 +702,14 @@ textarea.form-control {
 @media (min-width: 768px) {
   :root {
     --space-section: 6rem;
+  }
+
+  .nav-logo {
+    gap: 0.75rem;
+  }
+
+  .nav-logo-image {
+    width: 2.5rem;
   }
 
   .menu-button {
