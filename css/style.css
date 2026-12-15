@@ -445,6 +445,36 @@ textarea {
 /* ==================================================
    8. Projects (GitHub API)
    ================================================== */
+.project-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-md);
+}
+
+.filter-button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 2px solid var(--color-line);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-code);
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.filter-button:hover {
+  background-color: var(--color-highlight);
+  color: var(--color-highlight-text);
+}
+
+/* 지금 고른 필터 */
+.filter-button[aria-pressed="true"] {
+  background-color: var(--color-accent);
+  color: var(--color-accent-text);
+  font-weight: 700;
+}
+
 .project-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr));
@@ -698,6 +728,9 @@ textarea.form-control {
 
 /* ==================================================
    12. 반응형: 태블릿 (768px 이상)
+
+   모바일 퍼스트: 위쪽의 기본 스타일이 모바일용이고, 화면이 넓어질 때만 아래 규칙을 더한다.
+   모바일은 데스크톱 스타일을 적용했다가 덮어쓰는 계산이 없어서, 성능이 낮은 기기에서도 가볍다.
    ================================================== */
 @media (min-width: 768px) {
   :root {
@@ -741,6 +774,11 @@ textarea.form-control {
 
   .skill-list {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* 필터 결과가 한두 개일 때 카드가 한 줄 전체로 늘어나지 않게 한다 */
+  .project-card {
+    max-width: 27rem;
   }
 
   .contact-form {

@@ -7,6 +7,9 @@
 
   이벤트 함수는 화면을 직접 고치지 않고 state만 바꾼 뒤 render 함수를 부른다.
   화면은 항상 state를 보고 그려지므로, 지금 화면이 왜 이런지 알고 싶으면 state만 보면 된다.
+
+  상태를 state 한곳에 모은 이유: state 값이 같으면 화면도 항상 같다.
+  값이 바뀌는 곳이 이벤트 함수로 정해져 있어 결과를 예측하기 쉽고, 문제가 생기면 찾을 곳도 좁아진다.
 */
 
 /* ==================================================
@@ -19,6 +22,9 @@ const HEADER_SCROLL_POINT = 60;      // 네비게이션 배경색이 바뀌는 �
 const SCROLL_TOP_POINT = 300;        // 맨 위로 버튼이 나타나는 스크롤 위치(px)
 const REVEAL_THRESHOLD = 0.2;        // 요소가 20% 보이면 스크롤 애니메이션 시작
 const THEME_STORAGE_KEY = 'theme';   // 로컬스토리지에 테마를 저장할 때 쓰는 이름
+
+const FILTER_ALL = '전체';           // 모든 저장소를 보여주는 필터
+const FILTER_ETC = '기타';           // GitHub에 언어 정보가 없는 저장소를 묶는 필터
 
 /* ==================================================
    2. DOM 요소 선택
@@ -43,7 +49,8 @@ const state = {
   scrollY: 0,
   projects: {
     status: 'loading',       // 'loading' | 'success' | 'error' | 'empty'
-    items: [],
+    items: [],               // API에서 받은 저장소 전체 (필터를 골라도 바뀌지 않는다)
+    filter: FILTER_ALL,      // 지금 고른 언어
     errorText: '',
   },
   form: {
@@ -155,8 +162,9 @@ const revealOnScroll = (elements) => {
 };
 
 /* ==================================================
-   8. 프로젝트 (GitHub API)
-   API 호출 → state.projects.status 변경 → 상태에 맞는 화면 출력
+   8. 프로젝트 (GitHub API, 언어별 필터)
+   API 호출      → state.projects.status 변경 → 상태에 맞는 화면 출력
+   필터 버튼 클릭 → state.projects.filter 변경 → 조건에 맞는 카드만 출력
    ================================================== */
 
 // API에서 받은 글자를 HTML에 넣기 전에, 태그로 해석될 수 있는 문자를 바꾼다
@@ -187,6 +195,22 @@ const createProjectCard = ({
   </article>
 `;
 
+const getFilterName = ({ language }) => language || FILTER_ETC;
+
+// map으로 언어만 뽑고 Set으로 중복을 없애서, 저장소에 실제로 있는 언어만 버튼으로 만든다
+const getFilterNames = (items) => [FILTER_ALL, ...[...new Set(items.map(getFilterName))].sort()];
+
+// 카드를 만들기 전에 filter로 지금 고른 언어의 저장소만 남긴다.
+// filter는 새 배열을 돌려주므로 원본 items는 그대로 있고, 다른 필터로 바꿀 때 API를 다시 부르지 않아도 된다.
+const getVisibleProjects = ({ items, filter }) => {
+  if (filter === FILTER_ALL) return items;
+  return items.filter((item) => getFilterName(item) === filter);
+};
+
+const createFilterButton = (name, currentFilter) => `
+  <button class="filter-button" type="button" data-filter="${escapeHtml(name)}" aria-pressed="${name === currentFilter}">${escapeHtml(name)}</button>
+`;
+
 // 상태 이름마다 어떤 HTML을 보여줄지 정해 둔다
 const projectTemplates = {
   loading: () => `
@@ -195,9 +219,12 @@ const projectTemplates = {
       <p class="project-status-title">로딩 중...</p>
     </div>
   `,
-  success: ({ items }) => `
+  success: ({ items, filter }) => `
+    <div class="project-filter" role="group" aria-label="언어별로 보기">
+      ${getFilterNames(items).map((name) => createFilterButton(name, filter)).join('')}
+    </div>
     <div class="project-grid">
-      ${items.map(createProjectCard).join('')}
+      ${getVisibleProjects({ items, filter }).map(createProjectCard).join('')}
     </div>
   `,
   error: ({ errorText }) => `
@@ -235,7 +262,7 @@ const getErrorText = (statusCode) => {
 };
 
 const loadProjects = async () => {
-  state.projects = { status: 'loading', items: [], errorText: '' };
+  state.projects = { status: 'loading', items: [], filter: FILTER_ALL, errorText: '' };
   renderProjects();
 
   let statusCode = 0;   // 응답을 받지 못하면(네트워크 끊김) 0으로 남는다
@@ -253,22 +280,32 @@ const loadProjects = async () => {
     state.projects = {
       status: items.length > 0 ? 'success' : 'empty',
       items,
+      filter: FILTER_ALL,
       errorText: '',
     };
   } catch (error) {
     console.error('프로젝트 불러오기 실패:', error);
-    state.projects = { status: 'error', items: [], errorText: getErrorText(statusCode) };
+    state.projects = { status: 'error', items: [], filter: FILTER_ALL, errorText: getErrorText(statusCode) };
   }
 
   renderProjects();
 };
 
-// "다시 시도" 버튼은 에러일 때만 새로 만들어지므로,
-// 항상 존재하는 부모 요소에서 클릭을 받아 확인한다. (이벤트 위임)
+// "다시 시도" 버튼과 필터 버튼은 화면을 그릴 때마다 새로 만들어지므로,
+// 항상 존재하는 부모 요소에서 클릭을 받아 어떤 버튼인지 확인한다. (이벤트 위임)
 const handleProjectViewClick = (event) => {
   if (event.target.closest('.retry-button')) {
     loadProjects();
+    return;
   }
+
+  const filterButton = event.target.closest('.filter-button');
+  if (!filterButton) return;
+
+  state.projects.filter = filterButton.dataset.filter;
+  renderProjects();
+  // 버튼이 새로 그려지면서 사라진 키보드 포커스를 지금 고른 버튼으로 되돌린다
+  projectView.querySelector('.filter-button[aria-pressed="true"]').focus({ preventScroll: true });
 };
 
 /* ==================================================
@@ -344,6 +381,12 @@ const handleFormSubmit = (event) => {
 
 /* ==================================================
    10. 이벤트 연결
+
+   HTML 태그에 인라인 onclick 속성을 쓰지 않고 addEventListener를 쓴 이유
+   - HTML은 구조, JS는 동작만 맡는다. 동작을 고칠 때 이 파일만 보면 된다.
+   - 어떤 요소에 어떤 동작이 연결됐는지 여기 한곳에서 모두 확인할 수 있다.
+   - onclick은 함수를 전역에 두어야 하고 요소마다 하나만 연결되지만,
+     addEventListener는 여러 개를 연결할 수 있고 passive 같은 옵션도 줄 수 있다.
    ================================================== */
 themeButton.addEventListener('click', handleThemeClick);
 menuButton.addEventListener('click', handleMenuClick);
